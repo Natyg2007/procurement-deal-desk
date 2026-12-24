@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#18332f" />
+    <title>Procurement Deal Desk</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/assets/desk.css" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="#overview"
+          ><i class="mark" aria-hidden="true"></i>Deal Desk</a
+        >
+        <nav aria-label="Workspace">
+          <a href="#overview">Overview</a><a href="#activity">Agent activity</a
+          ><a href="#ledger">Receipts</a>
+        </nav>
+        <span class="sample">Sample workspace</span>
+      </div>
+    </header>
+    <main>
+      <div class="page-title">
+        <div>
+          <p class="eyebrow">Procurement operations</p>
+          <h1 id="title">Deal overview</h1>
+        </div>
+        <span class="period">December 2025</span>
+      </div>
+      <p id="notice" role="status"></p>
+      <section id="metrics" aria-label="Monthly performance"></section>
+      <div id="workspace">Loading the workspace…</div>
+    </main>
+    <dialog id="detail">
+      <div class="dialog-head">
+        <strong>Deal file</strong
+        ><button id="close" aria-label="Close deal file">×</button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <script src="/assets/desk.js" defer></script>
+  </body>
+</html>
