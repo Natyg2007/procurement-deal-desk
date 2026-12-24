@@ -66,43 +66,53 @@ def create_program(item: Program):
     return {"id": key}
 
 
+def allocate(con, key, item, owner, action):
+    program = one(con, "SELECT * FROM buying_programs WHERE id=?", (key,))
+    prior = con.execute("""SELECT work,request_json FROM program_releases
+        WHERE program=? AND reference=?""", (key, item.reference)).fetchone()
+    payload = item.model_dump_json()
+    if prior:
+        if prior["request_json"] != payload:
+            raise ValueError("That buyer reference already identifies a different release.")
+        return prior["work"], False
+    if item.period >= program["periods"]:
+        raise ValueError("Select a pickup in this buying program.")
+    day = pickup(date.fromisoformat(program["first_pickup"]), program["cadence"], item.period)
+    if item.due < day:
+        raise ValueError("The proposed fee is payable on or after pickup.")
+    assigned = con.execute("""SELECT COALESCE(SUM(quantity),0) FROM program_releases
+        WHERE program=? AND period=?""", (key, item.period)).fetchone()[0]
+    if item.quantity + assigned > program["target"]:
+        raise ValueError(f"Only {program['target'] - assigned} units remain for this pickup.")
+    work = uuid4().hex
+    description = f"{item.quantity} {program['unit']} for pickup on {day}."
+    insert_work(con, Work(id=work, buyer=program["buyer"], pipeline="Private", owner=owner,
+                          next_action=action,
+                          notes=description + " " + program["specification"], evidence=item.reference,
+                          check_at=(datetime.now(EASTERN) if owner == "Buyer research"
+                                else datetime.combine(day, time(9), EASTERN))))
+    con.execute("INSERT INTO program_releases VALUES(?,?,?,?,?,?)",
+                (work, key, item.period, item.quantity, item.reference, payload))
+    audit(con, "Pickup allocated", work, item.reference)
+    return work, True
+
+
+def release_terms(item, description):
+    return Terms(kind="Referral", exact_terms=description + f" Proposed fee: {item.fee_per_unit_cents} cents per unit.",
+                  gross_cents=item.quantity * item.fee_per_unit_cents, direct_costs_cents=0, other_costs_cents=0, upfront_cents=0,
+                  funding_evidence=item.funding_evidence, due=item.due, evidence=item.reference,
+                  recommendation="Verify the pickup reference, fee and funding before approval.",
+                  repeat_upside="Later releases require separate terms and sign-off.")
+
+
 @router.post("/{key}/releases")
 def create_release(key: str, item: Release):
     with database() as con:
         con.execute("BEGIN IMMEDIATE")
-        program = one(con, "SELECT * FROM buying_programs WHERE id=?", (key,))
-        prior = con.execute("""SELECT work,request_json FROM program_releases
-            WHERE program=? AND reference=?""", (key, item.reference)).fetchone()
-        payload = item.model_dump_json()
-        if prior:
-            if prior["request_json"] != payload:
-                raise ValueError("That buyer reference already identifies a different release.")
-            return {"work": prior["work"]}
-        if item.period >= program["periods"]:
-            raise ValueError("Select a pickup in this buying program.")
-        day = pickup(date.fromisoformat(program["first_pickup"]), program["cadence"], item.period)
-        if item.due < day:
-            raise ValueError("The proposed fee is payable on or after pickup.")
-        assigned = con.execute("""SELECT COALESCE(SUM(quantity),0) FROM program_releases
-            WHERE program=? AND period=?""", (key, item.period)).fetchone()[0]
-        if item.quantity + assigned > program["target"]:
-            raise ValueError(f"Only {program['target'] - assigned} units remain for this pickup.")
-        work = uuid4().hex
-        gross = item.quantity * item.fee_per_unit_cents
-        description = f"{item.quantity} {program['unit']} for pickup on {day}."
-        insert_work(con, Work(id=work, buyer=program["buyer"], pipeline="Private", owner="Principal",
-                              next_action=f"Review fee for release {item.reference}.",
-                              notes=description + " " + program["specification"], evidence=item.reference,
-                              check_at=datetime.combine(day, time(9), EASTERN)))
-        con.execute("INSERT INTO program_releases VALUES(?,?,?,?,?,?)",
-                    (work, key, item.period, item.quantity, item.reference, payload))
-        terms = Terms(kind="Referral", exact_terms=description + f" Proposed fee: {item.fee_per_unit_cents} cents per unit.",
-                      gross_cents=gross, direct_costs_cents=0, other_costs_cents=0, upfront_cents=0,
-                      funding_evidence=item.funding_evidence, due=item.due, evidence=item.reference,
-                      recommendation="Verify the pickup reference, fee and funding before approval.",
-                      repeat_upside="Later releases require separate terms and sign-off.")
-        record_revision(con, work, Revision(terms=terms))
-        audit(con, "Pickup allocated", work, item.reference)
+        work, created = allocate(con, key, item, "Principal", f"Review fee for release {item.reference}.")
+        if created:
+            description = one(con, "SELECT notes FROM deal_work WHERE id=?", (work,))["notes"]
+            record_revision(con, work, Revision(terms=release_terms(item, description)))
         return {"work": work}
 
 

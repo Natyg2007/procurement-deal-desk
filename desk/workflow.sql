@@ -57,3 +57,11 @@ CREATE TABLE IF NOT EXISTS program_releases (
     UNIQUE(program, reference)
 );
 CREATE INDEX IF NOT EXISTS releases_by_period ON program_releases(program, period);
+
+CREATE TABLE IF NOT EXISTS release_reviews (
+    work TEXT PRIMARY KEY REFERENCES program_releases(work),
+    stage TEXT NOT NULL CHECK(stage IN ('Buyer research','Supplier sourcing','Deal review','Principal')),
+    bids TEXT NOT NULL,
+    selected_bid TEXT,
+    intake_bids TEXT NOT NULL
+);

@@ -2,7 +2,35 @@
 
 A buyer-first workspace for recurring procurement. Each deal has a buyer, an owner, a next action and a record of the terms that someone actually approved. The monthly ledger counts take-home only after the work is complete and payment clears.
 
-[Walk through a deal](#one-pallet-order-from-request-to-receipt) · [Recurring pickups](#recurring-pickups) · [Run locally](#run-locally) · [Architecture](#architecture)
+[Follow the agents](#how-agents-hand-off-a-recurring-deal) · [Walk through a deal](#one-pallet-order-from-request-to-receipt) · [Recurring pickups](#recurring-pickups) · [Run locally](#run-locally) · [Architecture](#architecture)
+
+## How agents hand off a recurring deal
+
+Alder’s weekly program calls for 240 pallets. For December 26, its fictional release **AD-026-C** confirms only 120. Three local, rule-based specialists take turns on that release. The coordinator reads the current owner and runs one step per click. Each completed step saves the finding, evidence reference and next owner together. The sample runs offline with supplied records.
+
+| Owner | Decision on this release | What the next owner receives |
+| --- | --- | --- |
+| Buyer research | Reads the written release against the weekly schedule and specification. | Supplier sourcing receives 120 grade A pallets, 48 × 40 inches, a December 26 pickup and the buyer references. |
+| Supplier sourcing | Checks quotes in order for specification, units, pickup window and upfront cash. Elm Quay has only 80. Willow Yard can cover 120 with no cash advance. | Deal review receives Willow’s quote **WY-150** and the reason the first quote failed. If every quote fails, the task stays with sourcing until new evidence arrives. |
+| Deal review | Computes **120 × $1.50 = $180**, checks the direct-payment terms, and creates version 1 for this pickup, due December 30. | The principal receives the exact terms and both evidence references. The offer is pending and collected cash is $0. |
+| Principal (you) | Opens **Review exact terms** and records an approval reference or declines the version. | An approval applies to this release and version. Signing and recording cleared payment are separate actions. Next Friday’s release needs its own decision. |
+
+![Recorded agent handoffs for the December 26 pallet release, including the rejected quote and the offer awaiting the principal](docs/images/05-agent-handoff.png)
+
+**Replay it locally.** Open **Agent activity → Start sample handoff**. Run buyer research, supplier sourcing and deal review in turn. Then open the deal file to make the approval decision yourself. For another program, select **Specialist handoffs** when adding a release. In the sourcing step, use **Add written quote** to supply evidence.
+
+<details>
+<summary>See the same release after the principal approves version 1</summary>
+
+The decision reference appears beside the specialist handoffs. The $180 is still a proposed fee until an agreement is signed, the work is complete and payment clears.
+
+![Sample principal approval on the December 26 release timeline](docs/images/06-principal-decision.png)
+
+</details>
+
+**Under the hood.** Each step checks the expected role, claims the work, executes the specialist and hands off in one SQLite transaction. A failed match rolls back the claim, leaving the release available for another attempt. Repeating a completed step cannot advance the next specialist. The coordinator stops at the principal. The local app uses a single trusted operator. Worker names route tasks within that session.
+
+[Specialists and coordinator](desk/agents.py) · [Sample buyer and supplier evidence](desk/static/sample-intake.json) · [Handoff and approval tests](tests/test_agents.py)
 
 ## One pallet order, from request to receipt
 
@@ -29,7 +57,7 @@ A weekly requirement of 240 pallets is a purchasing target. An individual pickup
 ### How scheduling stays consistent
 
 - **Calendar rules.** Weekly programs advance seven days. Monthly programs retain the original day when possible: a January 31 start moves to February’s last day and then March 31.
-- **Concurrent allocations.** A SQLite write transaction checks remaining capacity and creates the allocation, deal file, first offer and audit entry together. If two workers request the last units, only a request that still fits can commit.
+- **Concurrent allocations.** A SQLite write transaction checks remaining capacity and creates the allocation, deal file and audit entry together. Direct review also creates the first offer immediately. With specialist handoffs, deal review creates it after sourcing confirms a match. If two workers request the last units, only a request that still fits can commit.
 - **Safe retries.** Replaying the same release with the same buyer reference and payload returns the existing deal. Reusing that reference with different terms is rejected. Fee revisions use the offer-version workflow.
 - **Financial reporting.** The schedule reports allocated units independently of fee status. A release can be pending while its units are fully allocated. The fixed December 2025 portfolio recognizes cash in its reporting period; the schedule can also show later pickups.
 
@@ -61,7 +89,7 @@ For the receipt step, use December 19, 2025 for both dates, the amounts above, a
 | Collect | A receipt belongs to one signed release. The desk stores integer cents and computes take-home from gross, final costs and the approved reserve. | [SQLite schema](desk/workflow.sql) |
 | Present | A FastAPI app serves the local API and an accessible HTML dashboard. The browser fetches decisions and receipts from the same ledger. | [App](desk/app.py) · [Dashboard](desk/static/desk.js) · [Fictional fixture](desk/sample.py) |
 
-Explore the interactive [API reference](http://127.0.0.1:8000/docs) with the local server running. Start with `GET /api/desk/dispatch` to see which tasks a specialist can claim.
+Explore the interactive [API reference](http://127.0.0.1:8000/docs) with the local server running. Start with `GET /api/desk/dispatch` to see due work by specialist. For entries with `handler: specialist_review`, post to `/api/desk/reviews/{work}/advance/{worker}` to run the assigned step. Read `GET /api/desk/reviews` for the release histories.
 
 ## Verify the workflow
 

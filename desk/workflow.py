@@ -132,30 +132,42 @@ def add_work(item: Work):
 
 @router.post("/work/{key}/claim")
 def claim_work(key: str, worker: Worker | None = None):
-    token = uuid4().hex
-    started = datetime.now(EASTERN).isoformat()
     with database() as con:
         con.execute("BEGIN IMMEDIATE")
-        if worker:
-            task = one(con, "SELECT owner,pipeline,check_at FROM deal_work WHERE id=?", (key,))
-            if assigned_worker(task["owner"], task["pipeline"]) != worker:
-                raise ValueError("This task belongs to a different owner.")
-            if datetime.fromisoformat(task["check_at"]) > datetime.fromisoformat(started):
-                raise ValueError("The scheduled review time has not arrived.")
-        if not con.execute("""UPDATE deal_work SET claim=?,claimed_at=?
-               WHERE id=? AND closed=0 AND claim IS NULL""", (token, started, key)).rowcount:
-            raise ValueError("Work is closed, missing, or already claimed.")
-        if worker:
-            con.execute("INSERT INTO desk_agent_activity(worker,work,started) VALUES(?,?,?)",
-                        (worker, key, started))
-        return {"claim": token}
+        ensure_manual_work(con, key)
+        return acquire(con, key, worker)
+
+
+def ensure_manual_work(con, key):
+    if con.execute("SELECT 1 FROM release_reviews WHERE work=? AND stage!='Principal'", (key,)).fetchone():
+        raise ValueError("Advance this release through its specialist review.")
+
+
+def acquire(con, key, worker):
+    token = uuid4().hex
+    started = datetime.now(EASTERN).isoformat()
+    if worker:
+        task = one(con, "SELECT owner,pipeline,check_at FROM deal_work WHERE id=?", (key,))
+        if assigned_worker(task["owner"], task["pipeline"]) != worker:
+            raise ValueError("This task belongs to a different owner.")
+        if datetime.fromisoformat(task["check_at"]) > datetime.fromisoformat(started):
+            raise ValueError("The scheduled review time has not arrived.")
+    if not con.execute("""UPDATE deal_work SET claim=?,claimed_at=?
+           WHERE id=? AND closed=0 AND claim IS NULL""", (token, started, key)).rowcount:
+        raise ValueError("Work is closed, missing, or already claimed.")
+    if worker:
+        con.execute("INSERT INTO desk_agent_activity(worker,work,started) VALUES(?,?,?)",
+                    (worker, key, started))
+    return {"claim": token}
 
 
 @router.get("/dispatch")
 def dispatch():
     with database() as con:
-        due = rows(con, """SELECT id,buyer,pipeline,owner,next_action,evidence FROM deal_work
-               WHERE closed=0 AND claim IS NULL AND julianday(check_at)<=julianday('now')
+        due = rows(con, """SELECT w.id,w.buyer,w.pipeline,w.owner,w.next_action,w.evidence,
+               CASE WHEN r.stage IS NOT NULL THEN 'specialist_review' ELSE 'claim' END AS handler
+               FROM deal_work w LEFT JOIN release_reviews r ON r.work=w.id
+               WHERE w.closed=0 AND claim IS NULL AND julianday(check_at)<=julianday('now')
                ORDER BY priority,deadline IS NULL,julianday(deadline),julianday(check_at),id""")
     groups = {worker: [] for worker in WORKERS}
     for task in due:
@@ -183,14 +195,19 @@ def assert_claim(con, key, token):
 def handoff(key: str, item: Handoff):
     with database() as con:
         con.execute("BEGIN IMMEDIATE")
-        assert_claim(con, key, item.claim)
-        con.execute("""UPDATE deal_work SET owner=?,next_action=?,check_at=?,notes=?,evidence=?,
-                    closed=?,claim=NULL,claimed_at=NULL WHERE id=?""",
-                    (item.owner, item.next_action, date_time(item.check_at), item.result,
-                     item.evidence, item.closed, key))
-        audit(con, "Work handed off", key, item.result + " · " + item.evidence)
-        con.execute("""UPDATE desk_agent_activity SET finished=?,result=?,next_owner=?,evidence=?
-                       WHERE work=? AND finished IS NULL""", (now(), item.result, item.owner, item.evidence, key))
+        ensure_manual_work(con, key)
+        return finish_handoff(con, key, item)
+
+
+def finish_handoff(con, key, item):
+    assert_claim(con, key, item.claim)
+    con.execute("""UPDATE deal_work SET owner=?,next_action=?,check_at=?,notes=?,evidence=?,
+                closed=?,claim=NULL,claimed_at=NULL WHERE id=?""",
+                (item.owner, item.next_action, date_time(item.check_at), item.result,
+                 item.evidence, item.closed, key))
+    audit(con, "Work handed off", key, item.result + " · " + item.evidence)
+    con.execute("""UPDATE desk_agent_activity SET finished=?,result=?,next_owner=?,evidence=?
+                   WHERE work=? AND finished IS NULL""", (now(), item.result, item.owner, item.evidence, key))
     return {"saved": True}
 
 
@@ -247,6 +264,7 @@ def latest(con, key):
 def revise(key: str, item: Revision):
     with database() as con:
         con.execute("BEGIN IMMEDIATE")
+        ensure_manual_work(con, key)
         return record_revision(con, key, item)
 
 

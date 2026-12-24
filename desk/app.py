@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import programs, workflow
+from . import agents, programs, workflow
 from .sample import seed_sample, seed_program
 from .store import database
 
@@ -28,6 +28,7 @@ def create_app(seed=True):
     app = FastAPI(title="Procurement Deal Desk", lifespan=lifespan)
     app.include_router(workflow.router)
     app.include_router(programs.router)
+    app.include_router(agents.router)
     app.mount("/assets", StaticFiles(directory=STATIC), name="assets")
 
     @app.get("/", include_in_schema=False)

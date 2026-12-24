@@ -1,0 +1,31 @@
+{
+  "program": "alder-weekly",
+  "release": {
+    "period": 2,
+    "quantity": 120,
+    "fee_per_unit_cents": 150,
+    "due": "2025-12-30",
+    "reference": "AD-026-C",
+    "funding_evidence": "AD-026-C instructs Alder to pay the yard directly and handle freight."
+  },
+  "quotes": [
+    {
+      "supplier": "Elm Quay",
+      "specification": "Grade A • 48 × 40 inches • Friday pickup",
+      "units": 80,
+      "available": "2025-12-24",
+      "valid_through": "2025-12-27",
+      "upfront_cents": 0,
+      "reference": "EQ-080"
+    },
+    {
+      "supplier": "Willow Yard",
+      "specification": "Grade A • 48 × 40 inches • Friday pickup",
+      "units": 150,
+      "available": "2025-12-24",
+      "valid_through": "2025-12-27",
+      "upfront_cents": 0,
+      "reference": "WY-150"
+    }
+  ]
+}

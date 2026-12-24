@@ -260,7 +260,7 @@ function render() {
       : view === "overview"
         ? overview()
         : '<div class="spaced">' +
-          (view === "activity" ? activity(desk.activity) : ledger()) +
+          (view === "activity" ? reviewBoard() : ledger()) +
           "</div>";
 }
 function renderDetail() {
@@ -374,9 +374,10 @@ function actionForm(action) {
   byId("action-area").querySelector("input").focus();
 }
 async function reload() {
-  [desk, buyingPrograms] = await Promise.all([
+  [desk, buyingPrograms, agentReviews] = await Promise.all([
     request(""),
     request("/programs"),
+    request("/reviews"),
   ]);
   render();
 }

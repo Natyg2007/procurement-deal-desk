@@ -21,7 +21,7 @@ function programsView() {
                 " · " +
                 release.quantity +
                 " · " +
-                escapeHtml(release.state) +
+                escapeHtml(release.state || "In specialist review") +
                 (release.take_home == null
                   ? ""
                   : " · " + money(release.take_home) + " take-home") +
@@ -125,7 +125,7 @@ function programForm(program, slot) {
           "Evidence of direct buyer payment to supplier",
           "funding_evidence",
         ),
-        "<small>The release creates a new offer for approval.</small>",
+        '<label>Review route<select name="route"><option value="direct">Direct to principal</option><option value="agents">Specialist handoffs</option></select></label>',
       ]
     : [
         text("Buyer", "buyer"),
@@ -176,6 +176,8 @@ document
     const payload = Object.fromEntries(new FormData(form));
     const submit = form.querySelector("button");
     submit.disabled = true;
+    const viaAgents = payload.route === "agents";
+    delete payload.route;
     let path = "/programs";
     if (selectedProgram) {
       path += "/" + selectedProgram.id + "/releases";
@@ -188,12 +190,21 @@ document
       payload.target = Number(payload.target);
     }
     try {
-      await request(path, payload);
+      if (viaAgents)
+        await request("/reviews", {
+          program: selectedProgram.id,
+          release: payload,
+          quotes: [],
+        });
+      else await request(path, payload);
       document.getElementById("program-dialog").close();
       await reload();
-      byId("notice").textContent = selectedProgram
-        ? "Pickup allocated. The fee is awaiting approval."
-        : "Buying program created.";
+      if (viaAgents) location.hash = "activity";
+      byId("notice").textContent = viaAgents
+        ? "Pickup allocated to buyer research."
+        : selectedProgram
+          ? "Pickup allocated. The fee is awaiting approval."
+          : "Buying program created.";
     } catch (err) {
       const target = document.getElementById("program-dialog").open
         ? "program-error"
