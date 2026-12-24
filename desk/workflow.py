@@ -247,18 +247,22 @@ def latest(con, key):
 def revise(key: str, item: Revision):
     with database() as con:
         con.execute("BEGIN IMMEDIATE")
-        current = latest(con, key)
-        if (current["id"] if current else None) != item.previous:
-            raise ValueError("Reload the latest offer before recording a revision.")
-        if con.execute("SELECT 1 FROM deal_offers WHERE work=? AND state='Collected'", (key,)).fetchone():
-            raise ValueError("Create a new deal for a repeat purchase.")
-        if current and current["state"] in ("Pending", "Approved", "With buyer"):
-            con.execute("UPDATE deal_offers SET state='Superseded' WHERE id=?", (current["id"],))
-        version = current["version"] + 1 if current else 1
-        result = con.execute("INSERT INTO deal_offers(work,version,terms,state) VALUES(?,?,?,'Pending')",
-                             (key, version, item.terms.model_dump_json()))
-        audit(con, "Offer for decision", key, f"Version {version} · {item.terms.evidence}")
-        return {"id": result.lastrowid, "version": version}
+        return record_revision(con, key, item)
+
+
+def record_revision(con, key, item):
+    current = latest(con, key)
+    if (current["id"] if current else None) != item.previous:
+        raise ValueError("Reload the latest offer before recording a revision.")
+    if con.execute("SELECT 1 FROM deal_offers WHERE work=? AND state='Collected'", (key,)).fetchone():
+        raise ValueError("Create a new deal for a repeat purchase.")
+    if current and current["state"] in ("Pending", "Approved", "With buyer"):
+        con.execute("UPDATE deal_offers SET state='Superseded' WHERE id=?", (current["id"],))
+    version = current["version"] + 1 if current else 1
+    result = con.execute("INSERT INTO deal_offers(work,version,terms,state) VALUES(?,?,?,'Pending')",
+                         (key, version, item.terms.model_dump_json()))
+    audit(con, "Offer for decision", key, f"Version {version} · {item.terms.evidence}")
+    return {"id": result.lastrowid, "version": version}
 
 
 def check_terms(terms):

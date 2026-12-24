@@ -2,7 +2,7 @@
 
 A buyer-first workspace for recurring procurement. Each deal has a buyer, an owner, a next action and a record of the terms that someone actually approved. The monthly ledger counts take-home only after the work is complete and payment clears.
 
-[Walk through a deal](#one-pallet-order-from-request-to-receipt) · [Run locally](#run-locally) · [Architecture](#architecture)
+[Walk through a deal](#one-pallet-order-from-request-to-receipt) · [Recurring pickups](#recurring-pickups) · [Run locally](#run-locally) · [Architecture](#architecture)
 
 ## One pallet order, from request to receipt
 
@@ -17,6 +17,23 @@ A buyer-first workspace for recurring procurement. Each deal has a buyer, an own
 **3 · Reconcile the receipt.** After the pickup and payment, record $360 received, $0 costs and a $108 approved reserve. The ledger recognizes **$252 take-home** and reduces the $10,000 goal gap to $9,748. The three images show the same fictional release at different points.
 
 ![Cleared receipt showing gross, costs, reserve and 252 dollars collected](docs/images/03-receipt.png)
+
+## Recurring pickups
+
+A weekly requirement of 240 pallets is a purchasing target. An individual pickup becomes work only when the buyer confirms a quantity and supplies a release reference. Open **Buying programs** to see the four Fridays in Alder’s sample schedule. The first pickup links back to the original deal.
+
+![Weekly pickup schedule showing a partial 120-pallet allocation and its pending fee](docs/images/04-programs.png)
+
+**Try a split pickup.** On December 19, add a release for 120 pallets at $1.50 per pallet, due December 23. Use a fictional buyer reference and direct-payment evidence. The schedule now has 120 pallets open and one $180 proposal awaiting approval. Open the release to approve its exact terms, record the signed agreement and reconcile its eventual receipt. Each pickup has independent capacity, and each release has its own fee history.
+
+### How scheduling stays consistent
+
+- **Calendar rules.** Weekly programs advance seven days. Monthly programs retain the original day when possible: a January 31 start moves to February’s last day and then March 31.
+- **Concurrent allocations.** A SQLite write transaction checks remaining capacity and creates the allocation, deal file, first offer and audit entry together. If two workers request the last units, only a request that still fits can commit.
+- **Safe retries.** Replaying the same release with the same buyer reference and payload returns the existing deal. Reusing that reference with different terms is rejected. Fee revisions use the offer-version workflow.
+- **Financial reporting.** The schedule reports allocated units independently of fee status. A release can be pending while its units are fully allocated. The fixed December 2025 portfolio recognizes cash in its reporting period; the schedule can also show later pickups.
+
+[Scheduling API and calendar logic](desk/programs.py) · [Concurrency, retry and calendar tests](tests/test_programs.py)
 
 ## Run locally
 

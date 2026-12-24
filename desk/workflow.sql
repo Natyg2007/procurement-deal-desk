@@ -35,3 +35,25 @@ CREATE TABLE IF NOT EXISTS desk_agent_activity (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS desk_active_worker_claim
     ON desk_agent_activity(work) WHERE finished IS NULL;
+
+CREATE TABLE IF NOT EXISTS buying_programs (
+    id TEXT PRIMARY KEY,
+    buyer TEXT NOT NULL,
+    specification TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    cadence TEXT NOT NULL CHECK (cadence IN ('Weekly','Monthly')),
+    first_pickup TEXT NOT NULL,
+    periods INTEGER NOT NULL CHECK (periods BETWEEN 1 AND 24),
+    target INTEGER NOT NULL CHECK (target > 0),
+    evidence TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS program_releases (
+    work TEXT PRIMARY KEY REFERENCES deal_work(id),
+    program TEXT NOT NULL REFERENCES buying_programs(id),
+    period INTEGER NOT NULL CHECK (period >= 0),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    reference TEXT COLLATE NOCASE NOT NULL,
+    request_json TEXT NOT NULL,
+    UNIQUE(program, reference)
+);
+CREATE INDEX IF NOT EXISTS releases_by_period ON program_releases(program, period);

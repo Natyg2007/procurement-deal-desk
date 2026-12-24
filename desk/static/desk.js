@@ -19,13 +19,17 @@ const money = (cents) =>
       }).format(cents / 100);
 const sections = {
   overview: "Deal overview",
+  programs: "Buying programs",
   activity: "Agent activity",
   ledger: "Receipt ledger",
 };
 let desk;
 let selected;
 let opener;
-const currentOffer = (id) => desk.offers.find((offer) => offer.work === id);
+const currentOffer = (id) =>
+  desk.offers.find(
+    (offer) => offer.work === id && offer.state === "Collected",
+  ) || desk.offers.find((offer) => offer.work === id);
 const buyerName = (id) =>
   desk.work.find((item) => item.id === id)?.buyer || "Portfolio";
 const empty = (message) => '<p class="empty">' + escapeHtml(message) + "</p>";
@@ -251,11 +255,13 @@ function render() {
   }
   byId("metrics").innerHTML = metrics();
   byId("workspace").innerHTML =
-    view === "overview"
-      ? overview()
-      : '<div class="spaced">' +
-        (view === "activity" ? activity(desk.activity) : ledger()) +
-        "</div>";
+    view === "programs"
+      ? programsView()
+      : view === "overview"
+        ? overview()
+        : '<div class="spaced">' +
+          (view === "activity" ? activity(desk.activity) : ledger()) +
+          "</div>";
 }
 function renderDetail() {
   const work = desk.work.find((item) => item.id === selected);
@@ -368,7 +374,10 @@ function actionForm(action) {
   byId("action-area").querySelector("input").focus();
 }
 async function reload() {
-  desk = await request("");
+  [desk, buyingPrograms] = await Promise.all([
+    request(""),
+    request("/programs"),
+  ]);
   render();
 }
 document.addEventListener("click", (event) => {

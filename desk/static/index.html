@@ -15,8 +15,8 @@
           ><i class="mark" aria-hidden="true"></i>Deal Desk</a
         >
         <nav aria-label="Workspace">
-          <a href="#overview">Overview</a><a href="#activity">Agent activity</a
-          ><a href="#ledger">Receipts</a>
+          <a href="#overview">Overview</a><a href="#programs">Buying programs</a
+          ><a href="#activity">Agent activity</a><a href="#ledger">Receipts</a>
         </nav>
         <span class="sample">Sample workspace</span>
       </div>
@@ -40,6 +40,17 @@
       </div>
       <div id="content"></div>
     </dialog>
+    <dialog id="program-dialog" aria-labelledby="program-title">
+      <div class="dialog-head">
+        <strong id="program-title">Buying program</strong
+        ><button aria-label="Close program form" id="program-close">×</button>
+      </div>
+      <div class="pad">
+        <form id="program-form"></form>
+        <p role="alert" class="error" id="program-error"></p>
+      </div>
+    </dialog>
+    <script src="/assets/programs.js" defer></script>
     <script src="/assets/desk.js" defer></script>
   </body>
 </html>

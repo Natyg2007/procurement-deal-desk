@@ -1,4 +1,5 @@
 """Fictional December 2025 casebook. Amounts are integer US cents."""
+from .programs import Program, Release, insert_program
 from .workflow import Work, Terms, insert_work
 
 
@@ -36,3 +37,20 @@ def seed_sample(con):
         con.execute("""INSERT INTO desk_agent_activity
             (worker,work,started,finished,result,next_owner,evidence) VALUES(?,'pallets',?,?,?,?,?)""",
             (worker, stamp, stamp, result, owner, "Sample handoff • AD-014"))
+
+
+def seed_program(con):
+    # Link the existing fictional release on upgrade as well as on first startup.
+    key = "alder-weekly"
+    if con.execute("SELECT 1 FROM buying_programs WHERE id=?", (key,)).fetchone():
+        return
+    if not con.execute("SELECT 1 FROM deal_work WHERE id='pallets' AND buyer='Alder Distribution'").fetchone():
+        return
+    insert_program(con, key, Program(buyer="Alder Distribution", unit="pallets",
+                   specification="Grade A • 48 × 40 inches • Friday pickup",
+                   cadence="Weekly", first_pickup="2025-12-12", periods=4, target=240,
+                   evidence="Buyer intake • AD-014"))
+    release = Release(period=0, quantity=240, fee_per_unit_cents=150, due="2025-12-19",
+                      reference="AD-014-A", funding_evidence="Buyer pays the pallet yard directly.")
+    con.execute("INSERT INTO program_releases VALUES('pallets',?,?,?,?,?)",
+                (key, release.period, release.quantity, release.reference, release.model_dump_json()))

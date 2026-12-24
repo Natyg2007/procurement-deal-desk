@@ -540,3 +540,90 @@ form {
     font-size: 25px;
   }
 }
+
+.program-toolbar,
+.slot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.program-toolbar {
+  margin-top: 28px;
+}
+.program-toolbar p {
+  color: var(--muted);
+}
+.schedule {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.slot {
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+}
+.slot strong,
+.slot small,
+.slot time {
+  display: block;
+}
+.slot strong {
+  font: 24px var(--serif);
+  margin: 0.25em 0;
+}
+.slot progress {
+  accent-color: var(--green);
+  display: block;
+  height: 6px;
+  width: 170px;
+  max-width: 100%;
+  margin: 6px 0;
+}
+.slot small {
+  color: var(--muted);
+}
+.release-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: end;
+}
+.release-link {
+  border: 0;
+  background: var(--soft, #eef3e9);
+  color: var(--green);
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+#program-form select {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 8px;
+  border-radius: 6px;
+}
+#fee-preview {
+  font-weight: 650;
+  color: var(--green);
+}
+@media (max-width: 600px) {
+  .bar nav {
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .bar nav a {
+    font-size: 12px;
+  }
+  .program-toolbar,
+  .slot {
+    align-items: start;
+    flex-direction: column;
+  }
+  .slot {
+    padding: 14px 16px;
+  }
+  .release-actions {
+    justify-content: start;
+  }
+}
